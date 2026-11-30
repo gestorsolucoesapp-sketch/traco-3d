@@ -34,9 +34,10 @@
           else g[k * N + j] = o;
         }
       }
-      for (let y = 0; y < ny; y++) { // entrada (x=0) com vento U, saída (x=nx-1) copiando a vizinha
+      for (let y = 0; y < ny; y++) { // entrada (x=0) com vento U; saída (x=nx-1) com pressão fixa e a velocidade da vizinha
         const a = y * nx, b = y * nx + nx - 1;
-        for (let k = 0; k < 9; k++) { g[k * N + a] = ent[k]; g[k * N + b] = g[k * N + b - 1]; }
+        let r = 0, mx = 0, my = 0; for (let k = 0; k < 9; k++) { const v = g[k * N + b - 1]; r += v; mx += CX[k] * v; my += CY[k] * v; }
+        for (let k = 0; k < 9; k++) { g[k * N + a] = ent[k]; g[k * N + b] = feq(k, 1, mx / r, my / r); }
       }
       const tmp = f; f = g; g = tmp;
       if (t > passos * 2 / 3) { soma += Fx; somaY += Fy; nsoma++; }
@@ -149,7 +150,7 @@
         <label class="tnl-ck"><input id="tnlRef" type="checkbox" checked> Incluir bateria, câmera e motores</label>
         <button type="button" id="tnlIr">▶ Soprar</button><button type="button" class="tnl-x" id="tnlFechar">Fechar</button>
       </div>
-      <div class="tnl-leg"><span>ar parado</span><i></i><span>1,6× a velocidade do vento</span></div>
+      <div class="tnl-leg"><span>ar parado</span><i></i><span>2× a velocidade do vento</span></div>
       <div class="tnl-res" id="tnlRes"></div>
       <div class="tnl-conc" id="tnlConc" hidden></div>
       <p class="tnl-nota">Simulação 2D (Lattice-Boltzmann) no corte escolhido, em escala reduzida de Reynolds. Serve para comparar formas entre si; não dá o tempo de voo, que só o teste de bancada mede. O ar preso dentro de peças fechadas conta como sólido.</p>
@@ -183,8 +184,8 @@
         const cv = $('tnlRes').querySelectorAll('canvas')[i], ctx = cv.getContext('2d'), img = ctx.createImageData(nx, ny);
         const pinta = (vel) => { for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
           const i2 = y * nx + x, o = ((ny - 1 - y) * nx + x) * 4; // v para cima na tela
-          const c = sol[i2] ? [40, 42, 46] : cor(vel[i2] / U / 1.6); img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255; }
-          ctx.putImageData(img, 0, 0); ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.max(10, nx / 40)}px Arial`; ctx.fillText('vento →', 6, Math.max(14, nx / 28)); };
+          const c = sol[i2] ? [40, 42, 46] : cor(vel[i2] / U / 2); img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255; }
+          ctx.putImageData(img, 0, 0); ctx.fillStyle = '#fff'; ctx.font = `bold ${Math.max(10, nx / 40)}px Arial`; ctx.fillText(cen.tipo === "braco" ? "vento da hélice →" : "vento →", 6, Math.max(14, nx / 28)); };
         pinta(new Float32Array(nx * ny));
         const w = trabalhador(); trabs.push(w);
         w.onmessage = (e) => {
