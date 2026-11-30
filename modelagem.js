@@ -93,9 +93,11 @@
     base.modelos.unshift(m); base.atual = m.id; sel = null; furoSel = null; historico = []; futuro = []; malhas.clear(); salvar();
     return m;
   }
-  function carregarExemplo() {
-    const d = JSON.parse(JSON.stringify(window.tracoModelagemExemplo || { nome: 'Exemplo', grupos: {}, corpos: [] }));
-    novoModelo(d.nome, d); cam = { ...camPadrao }; tudo();
+  function carregarExemplo() { // abre todos os exemplos (o primeiro fica aberto na tela)
+    const lista = window.tracoModelagemExemplos || [window.tracoModelagemExemplo || { nome: 'Exemplo', grupos: {}, corpos: [] }];
+    let primeiro = null;
+    [...lista].reverse().forEach((ex, i) => { const d = JSON.parse(JSON.stringify(ex)); const m = novoModelo(d.nome, d); m.id += 'e' + i; primeiro = m; });
+    base.atual = primeiro.id; salvar(); cam = { ...camPadrao }; tudo();
   }
   function listaModelos() {
     $('mdlSel').innerHTML = base.modelos.map((m) => `<option value="${m.id}" ${m.id === base.atual ? 'selected' : ''}>${esc(m.nome)}</option>`).join('');
@@ -489,6 +491,6 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); desfazer(e.shiftKey); }
     else if (e.key === 'Delete' && furoSel != null) { const c = corpoSel(); if (c) { snapshot(); c.furos.splice(furoSel, 1); furoSel = null; malhas.clear(); salvar(); tudo(); } }
   });
-  window.tracoModelagem = { abrir: () => mostrar(true), modelo: () => M(), exemplo: () => carregarExemplo() };
+  window.tracoModelagem = { abrir: () => mostrar(true), modelo: () => M(), modelos: () => base.modelos, exemplo: () => carregarExemplo(), painel };
   try { if (localStorage.getItem('traco-active-mode') === 'modelagem') mostrar(true); } catch { /* */ }
 })();
