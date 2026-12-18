@@ -16,7 +16,7 @@
       <div class="ras-topo prj-topo">
         <select id="prjSel" aria-label="Projeto"></select>
         <button type="button" data-q="novo">＋ Novo</button>
-        <button type="button" data-q="nome" title="Renomear">✎</button>
+        <button type="button" data-q="nome" title="Mudar o nome do projeto">✎ Nome</button>
         <button type="button" data-q="apagar" title="Apagar projeto">🗑</button>
       </div>
       <div class="prj-corpo">
@@ -337,6 +337,12 @@
     atual: () => P,
     usa3d: (p = P) => usa3d(p),
     define3d: (s) => define3d(s),
+    // muda o nome (usado pelo relatório, onde o título é editável)
+    renomear(id, nome) {
+      const p = lista.find((x) => x.id === id), n = String(nome || '').replace(/\s+/g, ' ').trim().slice(0, 100); if (!p || !n) return false;
+      p.nome = n; p.quando = Date.now(); if (db) try { db.transaction('p', 'readwrite').objectStore('p').put(p); } catch { /* */ } else try { localStorage.setItem('traco-projetos', JSON.stringify(lista)); } catch { /* */ }
+      listaSel(); window.tracoSync?.mudou(); document.dispatchEvent(new Event('traco-compras')); return true;
+    },
     recarregar: () => carregar(),
     tem: (id) => lista.some((x) => x.id === id),
     malhas: () => malhas,

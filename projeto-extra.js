@@ -27,6 +27,7 @@
     const cr = window.tracoCrono?.resumo(p);
     const blocos = window.tracoCanvas?.BLOCOS || [], cheios = blocos.filter(([k]) => window.tracoCanvas.notas(p, k).length).length;
     const falta = [];
+    if (/^(Meu primeiro projeto|Projeto \d+)$/.test(p.nome)) falta.push(['Dar um nome ao projeto', 'nome']);
     if (!(p.ideia || '').trim() && !p.quadro) falta.push(['Escrever a ideia', 'pecas']);
     if (u3 && !S) falta.push(['Gerar as peças 3D', 'pecas']);
     if (est) falta.push([`Conferir ${est} medida${est > 1 ? 's' : ''} estimada${est > 1 ? 's' : ''}`, 'pecas']);
@@ -47,7 +48,7 @@
         ${card('🗂️', 'Canvas', blocos.length ? `${cheios}/${blocos.length} blocos` : '—', '', 'canvas')}
         <button type="button" class="prj-kpi prj-rel" data-rel><span>📄</span><div><small>Relatório</small><b>Projeto inteiro</b><em>PDF / imprimir</em></div></button></div>
       ${falta.length ? `<div class="prj-falta"><b>Falta:</b> ${falta.map(([t, a]) => `<button type="button" data-ir="${a}">${esc(t)}</button>`).join('')}</div>` : `<div class="prj-falta ok">✓ Nada pendente no projeto.</div>`}`;
-    resumo.querySelectorAll('[data-ir]').forEach((b) => (b.onclick = () => { const [a, k] = b.dataset.ir.split(':'); if (k) window.tracoCanvas?.irPara(k); else vaiAba(a); }));
+    resumo.querySelectorAll('[data-ir]').forEach((b) => (b.onclick = () => { const [a, k] = b.dataset.ir.split(':'); if (a === 'nome') { painel.querySelector('[data-q=nome]').click(); pede(); } else if (k) window.tracoCanvas?.irPara(k); else vaiAba(a); }));
     resumo.querySelector('[data-rel]').onclick = () => (window.tracoExportar ? window.tracoExportar.escolher('📄 Relatório do projeto', relatorio) : relatorio());
     desenhaCompras(p, cp, tot, semPreco);
     cartaoQuadro(p);
@@ -157,14 +158,14 @@
     const lista = (arr) => (arr || []).length ? `<ul>${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
     const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(p.nome)} — relatório do projeto</title>
 <style>body{font:14px/1.45 -apple-system,Segoe UI,Arial,sans-serif;color:#111;margin:24px;max-width:1100px}h1{font-size:26px;margin:0}h2{font-size:18px;margin:26px 0 8px;border-bottom:2px solid #d76845;padding-bottom:4px}
-.sub{color:#666}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:14px 0}.kpis div{border:1px solid #ddd;border-radius:10px;padding:8px 10px}.kpis b{display:block;font-size:16px}.kpis small{color:#666}.bl em{display:block;font-style:normal;font-weight:700}.bl .tb{margin:6px 0 0;border-top:1px solid #ccc;padding-top:4px;font-weight:800}
+.sub{color:#666}#nome{outline:0;border-radius:8px;padding:2px 6px;margin-left:-6px;cursor:text}#nome:hover{background:#f4f5f1}#nome:focus{background:#fff;box-shadow:0 0 0 3px #d7684555}.dica{margin:2px 0 0;font-size:12.5px;color:#111}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:14px 0}.kpis div{border:1px solid #ddd;border-radius:10px;padding:8px 10px}.kpis b{display:block;font-size:16px}.kpis small{color:#666}.bl em{display:block;font-style:normal;font-weight:700}.bl .tb{margin:6px 0 0;border-top:1px solid #ccc;padding-top:4px;font-weight:800}
 table{border-collapse:collapse;width:100%;font-size:12.5px}td,th{border:1px solid #ddd;padding:5px 6px;text-align:left;vertical-align:top}th{background:#f4f5f1}
 .canvas{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.bl{border:1.5px solid #ccc;border-radius:8px;padding:6px;font-size:12px}.bl b{display:block;font-size:12.5px;margin-bottom:4px}.bl i{display:block;background:#ffe57a;margin:3px 0;padding:3px 5px;font-style:normal;border-radius:3px}
 .est{color:#a33b1e;font-weight:700}.img3d{max-width:100%;border:1px solid #ddd;border-radius:10px}.rel-crono input{border:0;background:none;font:inherit;width:auto}.rel-crono table{font-size:11.5px}.rel-gantt,.rel-pdm{overflow:auto;border:1px solid #ddd;border-radius:8px;margin-top:8px}
 .rel-crono button,.rel-pdmres button{display:none}.cus-rel>div:first-child{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.cus-kpi{border:1px solid #ddd;border-radius:8px;padding:6px 8px}.cus-kpi small,.cus-kpi em{display:block;font-size:11px;color:#666;font-style:normal}.cus-kpi b{font-size:14px}.cus-leg span{margin-left:10px;font-size:12px}.cus-leg i{display:inline-block;width:12px;height:4px;margin-right:4px;vertical-align:middle}.bar{position:sticky;top:0;background:#fff;padding:8px 0;margin-bottom:8px}.bar button{font:700 14px Arial;padding:9px 14px;border-radius:9px;border:1px solid #ccc;background:#111;color:#fff}
-@media print{.bar{display:none}body{margin:10mm}h2{break-after:avoid}.bl{break-inside:avoid}}</style></head><body>
+@media print{.bar,.dica{display:none}body{margin:10mm}h2{break-after:avoid}.bl{break-inside:avoid}}</style></head><body>
 <div class="bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button></div>
-<h1>${esc(p.nome)}</h1><p class="sub">Relatório do projeto · ${new Date().toLocaleDateString('pt-BR')} · Traço</p>
+<h1 id="nome" contenteditable="plaintext-only" spellcheck="false" title="Toque para mudar o nome">${esc(p.nome)}</h1><p class="dica" id="dica">✎ Toque no nome para mudar</p><p class="sub">Relatório do projeto · ${new Date().toLocaleDateString('pt-BR')} · Traço</p>
 <div class="kpis">${kpis}</div>
 <h2>Ideia</h2><p>${esc(p.ideia || '—').replace(/\n/g, '<br>')}</p>${u3 && p.pedido ? `<p><b>O que imprimir:</b> ${esc(p.pedido)}</p>` : ''}${S.resumo ? `<p>${esc(S.resumo)}</p>` : ''}
 ${tem('canvas') && blocos.some(([k]) => window.tracoCanvas.notas(p, k).length) ? `<h2>Project Model Canvas</h2><div class="canvas">${blocos.map(([k, t, ic]) => `<div class="bl"><b>${ic} ${esc(t)}</b>${window.tracoCanvas.notas(p, k).map((n) => `<i>${esc(n.t)}${valorNota(k, n)}</i>`).join('')}${cvs.totalBloco(p, k) ? `<p class="tb">${cvs.totalBloco(p, k)}</p>` : ''}</div>`).join('')}</div>` : ''}
@@ -177,6 +178,17 @@ ${custos && window.tracoCustos.resumo(p) ? `<h2>Custos e Curva S</h2><div class=
 ${tem('agil') && window.tracoAgil?.html(p) ? `<h2>Ágil — backlog e sprints</h2>${window.tracoAgil.html(p)}` : ''}
 ${(S.montagem || []).length ? `<h2>Montagem</h2><ol>${S.montagem.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : ''}
 ${(S.conferir || []).length ? `<h2>Conferir antes de imprimir</h2>${lista(S.conferir)}` : ''}
+<script>(() => {
+  const h = document.getElementById('nome'), d = document.getElementById('dica'); let antes = h.textContent.trim();
+  if (h.contentEditable !== 'plaintext-only') h.contentEditable = 'true';
+  h.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); h.blur(); } });
+  h.addEventListener('blur', () => {
+    const n = h.textContent.replace(/\\s+/g, ' ').trim().slice(0, 100); if (!n) { h.textContent = antes; return; } h.textContent = n; if (n === antes) return;
+    antes = n; document.title = n + ' — relatório do projeto';
+    let ok = false; try { ok = opener.tracoProjetos.renomear(${JSON.stringify(p.id).replace(/</g, '\\u003c')}, n); } catch (e) { /* */ }
+    d.textContent = ok ? '✓ Nome salvo no projeto' : 'Nome mudado só neste relatório. Para salvar no projeto, use ✎ Nome no Traço.';
+  });
+})();</script>
 </body></html>`;
     const u = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
     const w = window.open(u, '_blank');
