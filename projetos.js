@@ -23,9 +23,10 @@
         <div class="prj-ideia">
           <label>Ideia do projeto<textarea id="prjIdeia" rows="4" placeholder="Descreva a ideia"></textarea></label>
           <label>Quadro de rascunhos ligado <select id="prjQuadro"></select></label>
-          <label>O que imprimir <input id="prjPedido" placeholder="Descreva a peça a imprimir" /></label>
-          <label>Medidas que você já tem <textarea id="prjMedidas" rows="2" placeholder="Medidas reais das suas peças"></textarea></label>
-          <button type="button" class="primary-button prj-gerar" id="prjGerar">🧩 Gerar objeto para impressão 3D</button>
+          <label class="prj-usa3d"><input type="checkbox" id="prjUsa3d" /> Este projeto tem impressão 3D</label>
+          <label class="so3d">O que imprimir <input id="prjPedido" placeholder="Descreva a peça a imprimir" /></label>
+          <label class="so3d">Medidas que você já tem <textarea id="prjMedidas" rows="2" placeholder="Medidas reais das suas peças"></textarea></label>
+          <button type="button" class="primary-button prj-gerar so3d" id="prjGerar">🧩 Gerar objeto para impressão 3D</button>
           <p class="prj-msg" id="prjMsg"></p>
         </div>
         <div class="prj-res" id="prjRes" hidden>
@@ -67,7 +68,16 @@
   function listaSel() { $('prjSel').innerHTML = lista.map((p) => `<option value="${p.id}" ${p === P ? 'selected' : ''}>${esc(p.nome)}</option>`).join(''); try { localStorage.setItem('traco-projeto-atual', P.id); } catch { /* */ } }
   function quadros() { return window.tracoRascunhos?.quadros?.() || []; }
   function listaQuadros() { $('prjQuadro').innerHTML = `<option value="">— nenhum —</option>` + quadros().map((q) => `<option value="${q.id}" ${q.id === P.quadro ? 'selected' : ''}>${esc(q.nome)}</option>`).join(''); }
+  // projeto sem impressão 3D: some tudo que fala de peça/STL (até marcar a caixinha)
+  const usa3d = (p) => Boolean(p && (p.usa3d ?? (p.spec || (p.pedido || '').trim() || (p.medidas || '').trim())));
+  function aplica3d() {
+    const s = usa3d(P); $('prjUsa3d').checked = s; painel.classList.toggle('sem-3d', !s);
+    const a = painel.querySelector('.prj-abas [data-a=pecas]'); if (a) a.textContent = s ? '🧩 Peças 3D' : '💡 Ideia';
+  }
+  function define3d(s) { P.usa3d = s; salvar(); aplica3d(); document.dispatchEvent(new Event('traco-compras')); }
+  $('prjUsa3d').addEventListener('change', (e) => { define3d(e.target.checked); if (e.target.checked) requestAnimationFrame(tamanho); });
   function mostraProjeto() {
+    aplica3d();
     listaSel(); listaQuadros();
     $('prjIdeia').value = P.ideia || ''; $('prjPedido').value = P.pedido || ''; $('prjMedidas').value = P.medidas || ''; $('prjMsg').textContent = '';
     malhas = []; mostraResultado(); if (P.spec) refazer();
@@ -91,6 +101,7 @@
     if (!ajuste && !(P.ideia || '').trim() && !P.quadro) { msg.textContent = 'Escreva a ideia do projeto ou ligue um quadro de rascunhos.'; $('prjIdeia').focus(); return; }
     const q = quadros().find((x) => x.id === P.quadro);
     const contexto = q ? q.objs.filter((o) => (o.t === 'nota' || o.t === 'texto') && o.texto?.trim()).map((o) => '- ' + o.texto.trim().replace(/\s+/g, ' ')).join('\n') : '';
+    if (!usa3d(P)) define3d(true);
     bts.forEach((b) => (b.disabled = true));
     msg.textContent = ajuste ? '✨ Ajustando o projeto… (1 a 2 minutos)' : '🧩 Projetando as peças… (1 a 2 minutos)';
     window.tracoNuvem?.('Projetando as peças…');
@@ -324,6 +335,8 @@
   window.tracoProjetos = {
     gesto: () => Boolean(gesto),
     atual: () => P,
+    usa3d: (p = P) => usa3d(p),
+    define3d: (s) => define3d(s),
     recarregar: () => carregar(),
     malhas: () => malhas,
     gerar: () => pedirIA(null),
@@ -345,7 +358,7 @@
       if (opc.ideia && !(p.ideia || '').includes(opc.ideia)) p.ideia = [p.ideia, opc.ideia].filter(Boolean).join('\n');
       P = p; salvar(); mostraProjeto(); tab.click();
       const temTexto = (p.ideia || '').trim() || q.objs.some((o) => (o.t === 'nota' || o.t === 'texto') && o.texto?.trim());
-      if (opc.gerar || (!p.spec && temTexto)) { $('prjGerar').scrollIntoView({ block: 'center' }); pedirIA(null); }
+      if (opc.gerar || (!p.spec && temTexto && p.usa3d !== false)) { $('prjGerar').scrollIntoView({ block: 'center' }); pedirIA(null); }
       else if (!temTexto) { $('prjIdeia').focus(); $('prjMsg').textContent = 'Escreva a ideia do projeto e toque em 🧩 Gerar.'; }
     },
   };

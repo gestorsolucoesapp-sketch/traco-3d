@@ -19,6 +19,57 @@
     ['linha_do_tempo', 'Linha do tempo', '⏱️', 'Quando?', 5, 3, 2],
     ['custos', 'Custos', '💲', 'Quanto?', 5, 5, 2],
   ];
+  // ---------- custos e tempos escritos nos post-its ----------
+  const brl = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const numBR = (t) => { let s = String(t ?? '').replace(/[R$\s]/g, ''); if (!s) return null; s = s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s.replace(/\.(?=\d{3}(\D|$))/g, ''); const v = parseFloat(s); return Number.isFinite(v) ? v : null; };
+  const N = '(\\d[\\d.]*(?:,\\d+)?)';
+  // lê "R$ 7.399,00", "0,85 por peça", "12 x R$ 5,00"; o que a pessoa digitou nos campos vale mais que o texto
+  function custoNota(n) {
+    const t = String(n.t || '');
+    const uni = new RegExp(`(?:R\\$\\s*)?${N}\\s*(?:reais\\s*)?(?:\\/|por\\s+|cada\\s+|a\\s+)(pe[çc]a|hora|h\\b|unidade|un\\b|molde|dia|m[êe]s|semana|kg|metro|m\\b|pessoa)`, 'i').exec(t);
+    const vez = new RegExp(`(\\d+)\\s*[x×]\\s*R\\$\\s*${N}`, 'i').exec(t), rs = new RegExp(`R\\$\\s*${N}(\\s*mil\\b)?`, 'i').exec(t);
+    let v = null, q = null, un = '';
+    if (vez) { q = +vez[1]; v = numBR(vez[2]); } else if (uni) { v = numBR(uni[1]); un = uni[2].toLowerCase(); } else if (rs) v = numBR(rs[1]) * (rs[2] ? 1000 : 1);
+    if (n.v != null) v = n.v; if (n.qtd != null) q = n.qtd;
+    if (q == null && !un) q = 1;
+    return { v, q, un, total: v != null && q != null ? v * q : null, falta: v == null ? 'valor' : q == null ? 'qtd' : '' };
+  }
+  function custosCanvas(p) {
+    const l = (p?.canvas?.custos || []).filter((n) => n.t?.trim() || n.v != null).map(custoNota), ok = l.filter((x) => x.total != null);
+    return { total: ok.reduce((s, x) => s + x.total, 0), n: l.length, ok: ok.length, semQtd: l.filter((x) => x.falta === 'qtd').length, semValor: l.filter((x) => x.falta === 'valor').length };
+  }
+  const UNI = { semana: ['semana', 'semanas'], mes: ['mês', 'meses'], dia: ['dia', 'dias'], hora: ['hora', 'horas'] };
+  // soma os tempos da Linha do tempo: "Semana 1", "Semanas 4-9" (cada semana conta uma vez) e durações como "3 dias"
+  function tempoCanvas(p) {
+    const marc = { semana: new Set(), mes: new Set(), dia: new Set() }, dur = { mes: 0, semana: 0, dia: 0, hora: 0 }; let sem = 0, n = 0;
+    for (const nota of p?.canvas?.linha_do_tempo || []) {
+      const t = String(nota.t || '').toLowerCase().replace(/m[êe]s(es)?\b/g, 'mes'); if (!t.trim()) continue; n++;
+      let achou = false;
+      for (const m of t.matchAll(/\b(semana|mes|dia)s?\s+(\d{1,3}(?!\d|\/)(?:\s*(?:-|–|—|a|à|até|e|,)\s*(?:semana\s+|mes\s+|dia\s+)?\d{1,3}(?![\d/]|\s*(?:semana|mes|dia|hora)))*)/g)) {
+        let ant = null, faixa = false;
+        for (const k of m[2].match(/\d+|-|–|—|até|à|a(?=\s)/g) || []) {
+          if (!/\d/.test(k)) { faixa = true; continue; } const x = +k;
+          if (faixa && ant != null && x >= ant) for (let i = ant; i <= x; i++) marc[m[1]].add(i); else marc[m[1]].add(x);
+          ant = x; faixa = false; achou = true;
+        }
+      }
+      if (!achou) for (const m of t.matchAll(/(\d+(?:,\d+)?)\s*(semana|mes|dia|hora)s?\b/g)) { dur[m[2]] += parseFloat(m[1].replace(',', '.')); achou = true; }
+      if (!achou) sem++;
+    }
+    const partes = [], obs = [];
+    for (const u of ['mes', 'semana', 'dia', 'hora']) { const v = dur[u] + (marc[u]?.size || 0); if (v) partes.push(`${String(v).replace('.', ',')} ${UNI[u][v === 1 ? 0 : 1]}`); }
+    for (const u of ['mes', 'semana', 'dia']) if (marc[u].size) {
+      const max = Math.max(...marc[u]), min = Math.min(...marc[u]), vao = []; for (let i = min; i < max; i++) if (!marc[u].has(i)) vao.push(i);
+      obs.push(`termina ${u === 'semana' ? 'na' : 'no'} ${UNI[u][0]} ${max}`); if (vao.length) obs.push(`${UNI[u][vao.length > 1 ? 1 : 0]} ${vao.join(', ')} sem atividade`);
+    }
+    if (sem && partes.length) obs.push(`${sem} sem tempo`);
+    return { texto: partes.join(' + '), obs: obs.join(' · '), n };
+  }
+  const totalBloco = (p, k) => { if (k === 'custos') { const c = custosCanvas(p); return c.ok ? `Total ${brl(c.total)}` : ''; } if (k === 'linha_do_tempo') { const t = tempoCanvas(p).texto; return t ? `Soma ${t}` : ''; } return ''; };
+  const campo = (x) => (x == null ? '' : String(x).replace('.', ','));
+  const dinheiro = (x) => (x == null ? '' : x.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }));
+  const linhaCusto = (n) => { const c = custoNota(n); return `<div class="pmc-custo" data-cid="${n.id}"><label>Qtd<input inputmode="decimal" data-cq value="${campo(c.q)}" class="${c.falta === 'qtd' ? 'falta' : ''}"></label><label>Valor R$<input inputmode="decimal" data-cv value="${dinheiro(c.v)}"></label><b>${c.total != null ? '= ' + brl(c.total) : c.falta === 'qtd' ? 'falta a quantidade' : ''}</b></div>`; };
+
   const COR = { usuario: '#ffe57a', ia: '#bfe0ff' };
 
   // abas internas do projeto: Peças 3D | Canvas
@@ -59,18 +110,32 @@
     $('pmcGrade').innerHTML = BLOCOS.map(([k, t, ic, q, c, l, a]) => `
       <section class="pmc-bloco" data-k="${k}" style="grid-column:${c};grid-row:${l} / span ${a}">
         <header><span>${ic}</span><div><b>${esc(t)}</b><small>${esc(q)}${(() => { const v = notas(p, k).filter((n) => n.t?.trim()), f = v.filter((n) => n.ok).length; return v.length && f ? ` · <em class="pmc-feito">✓ ${f}/${v.length}</em>` : ''; })()}</small></div><button type="button" data-add="${k}" title="Novo post-it">＋</button></header>
-        <div class="pmc-notas">${notas(p, k).map((n) => `<div class="pmc-nota${n.ok ? ' ok' : ''}" data-id="${n.id}" style="background:${n.ia ? COR.ia : COR.usuario}"><button type="button" class="pmc-chk" data-chk="${n.id}" data-k="${k}" title="Marcar como feito" aria-pressed="${!!n.ok}">${n.ok ? '✓' : ''}</button><textarea rows="2" data-k="${k}" data-id="${n.id}">${esc(n.t)}</textarea><button type="button" class="pmc-x" data-del="${n.id}" data-k="${k}" title="Apagar">×</button></div>`).join('')}</div>
+        <div class="pmc-notas">${notas(p, k).map((n) => `<div class="pmc-nota${n.ok ? ' ok' : ''}" data-id="${n.id}" style="background:${n.ia ? COR.ia : COR.usuario}"><button type="button" class="pmc-chk" data-chk="${n.id}" data-k="${k}" title="Marcar como feito" aria-pressed="${!!n.ok}">${n.ok ? '✓' : ''}</button><textarea rows="2" data-k="${k}" data-id="${n.id}">${esc(n.t)}</textarea><button type="button" class="pmc-x" data-del="${n.id}" data-k="${k}" title="Apagar">×</button>${k === 'custos' ? linhaCusto(n) : ''}</div>`).join('')}</div>
+        ${k === 'custos' || k === 'linha_do_tempo' ? `<p class="pmc-total" data-tot="${k}">${totalBloco(p, k)}</p>` : ''}
       </section>`).join('');
     $('pmcGrade').querySelectorAll('textarea').forEach(ajusta);
   };
   function ajusta(ta) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }
+  function somas() { const p = P(); $('pmcGrade').querySelectorAll('[data-tot]').forEach((el) => (el.textContent = totalBloco(p, el.dataset.tot))); }
+  function atualizaCusto(cx, n, menos) { // refaz só os campos que não estão sendo digitados
+    const c = custoNota(n), q = cx.querySelector('[data-cq]'), v = cx.querySelector('[data-cv]');
+    if (menos !== q) q.value = campo(c.q); if (menos !== v) v.value = dinheiro(c.v); q.classList.toggle('falta', c.falta === 'qtd');
+    cx.querySelector('b').textContent = c.total != null ? '= ' + brl(c.total) : c.falta === 'qtd' ? 'falta a quantidade' : '';
+  }
+  $('pmcGrade').addEventListener('input', (e) => {
+    const cx = e.target.closest('.pmc-custo'); if (!cx) return;
+    const n = notas(P(), 'custos').find((x) => x.id === cx.dataset.cid); if (!n) return;
+    const k = 'cq' in e.target.dataset ? 'qtd' : 'v', x = numBR(e.target.value); if (x == null) delete n[k]; else n[k] = x;
+    atualizaCusto(cx, n, e.target); somas(); salvar();
+  });
+  $('pmcGrade').addEventListener('focusout', (e) => { const cx = e.target.closest('.pmc-custo'), n = cx && notas(P(), 'custos').find((x) => x.id === cx.dataset.cid); if (n) atualizaCusto(cx, n); });
   $('pmcGrade').addEventListener('input', (e) => {
     const ta = e.target; if (ta.tagName !== 'TEXTAREA') return;
-    const n = notas(P(), ta.dataset.k).find((x) => x.id === ta.dataset.id); if (n) { n.t = ta.value; n.ia = false; ta.parentElement.style.background = COR.usuario; salvar(); }
+    const n = notas(P(), ta.dataset.k).find((x) => x.id === ta.dataset.id); if (n) { n.t = ta.value; n.ia = false; ta.parentElement.style.background = COR.usuario; salvar(); const cx = ta.parentElement.querySelector('.pmc-custo'); if (cx) atualizaCusto(cx, n); somas(); }
     ajusta(ta);
   });
   $('pmcGrade').addEventListener('focusout', (e) => { // post-it vazio some
-    const ta = e.target; if (ta.tagName !== 'TEXTAREA' || ta.value.trim()) return;
+    const ta = e.target; if (ta.tagName !== 'TEXTAREA' || ta.value.trim() || ta.parentElement.contains(e.relatedTarget)) return;
     const p = P(), l = notas(p, ta.dataset.k), i = l.findIndex((x) => x.id === ta.dataset.id); if (i >= 0) { l.splice(i, 1); salvar(); setTimeout(monta, 0); }
   });
   $('pmcGrade').addEventListener('click', (e) => {
@@ -91,7 +156,7 @@
   const msg = (t) => ($('pmcMsg').textContent = t);
   area.querySelector('[data-c=ia]').onclick = async (e) => {
     const p = P(), b = e.currentTarget; if (!p) return;
-    if (!(p.ideia || '').trim() && !p.quadro && !p.spec) { msg('Escreva a ideia do projeto (aba Peças 3D) ou ligue um quadro.'); return; }
+    if (!(p.ideia || '').trim() && !p.quadro && !p.spec) { msg('Escreva a ideia do projeto (primeira aba) ou ligue um quadro.'); return; }
     b.disabled = true; msg('✨ Preenchendo o canvas… (20 a 40 s)');
     try {
       const r = await window.tracoChamarIA({ canvas: contexto(p) });
@@ -133,6 +198,7 @@
       const x = m + (col - 1) * cw, y = top + (lin - 1) * rh, w = cw - 10, h = alt * rh - 10;
       g.strokeStyle = '#bbb'; g.lineWidth = 3; g.strokeRect(x, y, w, h);
       g.fillStyle = '#111'; g.font = '800 26px Manrope, Arial'; g.fillText(`${ic} ${t}`, x + 14, y + 12);
+      const tb = totalBloco(p, k); if (tb) { g.font = '800 20px Manrope, Arial'; g.textAlign = 'right'; g.fillText(tb, x + w - 14, y + 15); g.textAlign = 'left'; }
       let yy = y + 54, xx = x + 12; const nw = (w - 36) / 2;
       for (const n of notas(p, k).filter((q) => q.t.trim())) {
         const lin2 = quebra(n.t, nw - 20, '600 19px DM Sans, Arial').slice(0, 5), nh = 18 + lin2.length * 23;
@@ -170,5 +236,5 @@
 
   // trocou de projeto → redesenha se o canvas estiver aberto
   document.addEventListener('traco-projeto', () => { if (!area.hidden) monta(); });
-  window.tracoCanvas = { BLOCOS, notas: (p, k) => (p.canvas?.[k] || []).filter((n) => n.t?.trim()) };
+  window.tracoCanvas = { BLOCOS, custoNota, custos: custosCanvas, tempo: tempoCanvas, totalBloco, notas: (p, k) => (p.canvas?.[k] || []).filter((n) => n.t?.trim()) };
 })();

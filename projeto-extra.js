@@ -21,24 +21,29 @@
   }
   function atualizaResumo() {
     const p = P(); if (!p) return;
-    const S = p.spec, m = window.tracoProjetos.malhas?.() || [], g = m.reduce((s, x) => s + (x.vol || 0), 0) / 1000 * 1.24;
+    const u3 = window.tracoProjetos.usa3d(p), S = u3 ? p.spec : null, m = window.tracoProjetos.malhas?.() || [], g = m.reduce((s, x) => s + (x.vol || 0), 0) / 1000 * 1.24;
     const est = (S?.parametros || []).filter((x) => x.origem === 'estimado').length;
-    const cp = compras(p), tot = cp.reduce((s, c) => s + (c.sub || 0), 0), semPreco = cp.filter((c) => c.sub == null).length;
+    const cp = u3 ? compras(p) : [], tot = cp.reduce((s, c) => s + (c.sub || 0), 0), semPreco = cp.filter((c) => c.sub == null).length;
     const cr = window.tracoCrono?.resumo(p);
     const blocos = window.tracoCanvas?.BLOCOS || [], cheios = blocos.filter(([k]) => window.tracoCanvas.notas(p, k).length).length;
     const falta = [];
     if (!(p.ideia || '').trim() && !p.quadro) falta.push(['Escrever a ideia', 'pecas']);
-    if (!S) falta.push(['Gerar as peças 3D', 'pecas']);
+    if (u3 && !S) falta.push(['Gerar as peças 3D', 'pecas']);
     if (est) falta.push([`Conferir ${est} medida${est > 1 ? 's' : ''} estimada${est > 1 ? 's' : ''}`, 'pecas']);
     if (semPreco) falta.push([`Pesquisar preço de ${semPreco} componente${semPreco > 1 ? 's' : ''}`, 'pecas']);
     if (blocos.length && cheios < blocos.length) falta.push([`Canvas: ${blocos.length - cheios} bloco${blocos.length - cheios > 1 ? 's' : ''} vazio${blocos.length - cheios > 1 ? 's' : ''}`, 'canvas']);
+    const cc = window.tracoCanvas?.custos(p), tc = window.tracoCanvas?.tempo(p), cu = window.tracoCustos?.resumo(p);
+    if (cc?.semQtd) falta.push([`Quantidade em ${cc.semQtd} custo${cc.semQtd > 1 ? 's' : ''}`, 'canvas']);
+    if (cc?.semValor) falta.push([`Valor em ${cc.semValor} custo${cc.semValor > 1 ? 's' : ''}`, 'canvas']);
     if (!cr) falta.push(['Montar o cronograma', 'crono']); else if (cr.atrasadas) falta.push([`${cr.atrasadas} tarefa${cr.atrasadas > 1 ? 's' : ''} atrasada${cr.atrasadas > 1 ? 's' : ''}`, 'crono']);
     const card = (ic, tit, val, sub, aba) => `<button type="button" class="prj-kpi" data-ir="${aba}"><span>${ic}</span><div><small>${tit}</small><b>${val}</b>${sub ? `<em>${sub}</em>` : ''}</div></button>`;
     resumo.innerHTML = `<div class="prj-kpis">
-        ${card('🧩', 'Peças 3D', S ? `${(S.pecas || []).length} peça${(S.pecas || []).length > 1 ? 's' : ''}` : '—', g ? `≈ ${Math.round(g)} g de filamento (maciço)` : '', 'pecas')}
-        ${(() => { const cu = window.tracoCustos?.resumo(p); return cu ? card('💰', 'Custos', brl(cu.BAC), `gasto ${brl(cu.AC)}${Number.isFinite(cu.CPI) ? ` · IDC ${cu.CPI.toFixed(2).replace('.', ',')}` : ''}`, 'custos')
-          : card('🛒', 'Compras', cp.length ? (tot ? brl(tot) : '—') : '—', cp.length ? `${cp.length} ite${cp.length > 1 ? 'ns' : 'm'}${semPreco ? ` · ${semPreco} sem preço` : ''}` : '', 'pecas'); })()}
-        ${card('📅', 'Prazo', cr ? `${cr.ini} → ${cr.fim}` : '—', cr ? `${cr.dias} dias · ${cr.pct}% concluído` : '', 'crono')}
+        ${!u3 ? '' : card('🧩', 'Peças 3D', S ? `${(S.pecas || []).length} peça${(S.pecas || []).length > 1 ? 's' : ''}` : '—', g ? `≈ ${Math.round(g)} g de filamento (maciço)` : '', 'pecas')}
+        ${cu ? card('💰', 'Custos', brl(cu.BAC), `gasto ${brl(cu.AC)}${Number.isFinite(cu.CPI) ? ` · IDC ${cu.CPI.toFixed(2).replace('.', ',')}` : ''}${cc?.ok ? ` · canvas ${brl(cc.total)}` : ''}`, 'custos')
+          : card('💰', 'Custos', cc?.ok ? brl(cc.total) : '—', cc?.n ? [`${cc.ok} de ${cc.n} somado${cc.n > 1 ? 's' : ''}`, cc.semQtd ? `${cc.semQtd} sem quantidade` : '', cc.semValor ? `${cc.semValor} sem valor` : ''].filter(Boolean).join(' · ') : 'ponha o valor no Canvas', 'canvas')}
+        ${cp.length ? card('🛒', 'Compras', tot ? brl(tot) : '—', `${cp.length} ite${cp.length > 1 ? 'ns' : 'm'}${semPreco ? ` · ${semPreco} sem preço` : ''}`, 'pecas') : ''}
+        ${tc?.texto || !cr ? card('⏱️', 'Tempo', tc?.texto || '—', tc?.obs || '', 'canvas') : ''}
+        ${cr ? card('📅', 'Prazo', `${cr.ini} → ${cr.fim}`, `${cr.dias} dias · ${cr.pct}% concluído`, 'crono') : ''}
         ${card('🗂️', 'Canvas', blocos.length ? `${cheios}/${blocos.length} blocos` : '—', '', 'canvas')}
         <button type="button" class="prj-kpi prj-rel" data-rel><span>📄</span><div><small>Relatório</small><b>Projeto inteiro</b><em>PDF / imprimir</em></div></button></div>
       ${falta.length ? `<div class="prj-falta"><b>Falta:</b> ${falta.map(([t, a]) => `<button type="button" data-ir="${a}">${esc(t)}</button>`).join('')}</div>` : `<div class="prj-falta ok">✓ Nada pendente no projeto.</div>`}`;
@@ -107,47 +112,62 @@
     if (vazio) ativoId = p.id;
     ass.hidden = !vazio; ideiaBox.classList.toggle('com-ass', vazio);
     if (!vazio) return;
-    if (passo >= PASSOS.length) passo = 0;
-    const [id, tit, sub, obrig] = PASSOS[passo];
-    ass.innerHTML = `<div class="prj-ass-topo"><span>Passo ${passo + 1} de ${PASSOS.length}</span><button type="button" data-x>Preencher tudo de uma vez</button></div>
+    const u3 = window.tracoProjetos.usa3d(p), passos = u3 ? PASSOS : PASSOS.slice(0, 1);
+    if (passo >= passos.length) passo = 0;
+    const [id, tit, sub, obrig] = passos[passo];
+    ass.innerHTML = `<div class="prj-ass-topo"><span>${u3 ? `Passo ${passo + 1} de ${passos.length}` : 'Comece aqui'}</span><button type="button" data-x>Preencher tudo de uma vez</button></div>
       <h3>${tit}</h3><p>${sub}</p><textarea rows="4" id="assTxt">${esc($(id).value)}</textarea>
+      ${passo ? '' : `<label class="prj-usa3d"><input type="checkbox" data-u3 ${u3 ? 'checked' : ''}> Este projeto tem impressão 3D</label>`}
       <div class="ras-acoes">${passo ? '<button type="button" class="secondary-button" data-v>← Voltar</button>' : ''}${obrig ? '' : '<button type="button" class="secondary-button" data-pula>Pular</button>'}
-        <button type="button" class="primary-button" data-ok>${passo === PASSOS.length - 1 ? '🧩 Gerar peças 3D' : 'Próximo →'}</button></div>`;
+        <button type="button" class="primary-button" data-ok>${!u3 ? 'Ir para o Canvas →' : passo === passos.length - 1 ? '🧩 Gerar peças 3D' : 'Próximo →'}</button></div>`;
     const ta = ass.querySelector('#assTxt'); setTimeout(() => ta.focus(), 30);
     const grava = () => { $(id).value = ta.value; $(id).dispatchEvent(new Event('input', { bubbles: true })); };
+    ass.querySelector('[data-u3]')?.addEventListener('change', (e) => { grava(); window.tracoProjetos.define3d(e.target.checked); mostraAssistente(); });
     ass.querySelector('[data-x]').onclick = () => { grava(); p.semAssistente = true; salvar(); mostraAssistente(); };
     ass.querySelector('[data-v]')?.addEventListener('click', () => { grava(); passo--; mostraAssistente(); });
-    ass.querySelector('[data-pula]')?.addEventListener('click', () => { passo++; if (passo >= PASSOS.length) fim(); else mostraAssistente(); });
+    ass.querySelector('[data-pula]')?.addEventListener('click', () => { passo++; if (passo >= passos.length) fim(); else mostraAssistente(); });
     ass.querySelector('[data-ok]').onclick = () => {
       if (obrig && ta.value.trim().length < 3) { ta.focus(); ta.classList.add('falta'); return; }
-      grava(); passo++; if (passo >= PASSOS.length) fim(); else mostraAssistente();
+      grava(); passo++; if (passo >= passos.length) fim(); else mostraAssistente();
     };
-    function fim() { p.semAssistente = true; salvar(); passo = 0; mostraAssistente(); window.tracoProjetos.gerar(); }
+    function fim() { p.semAssistente = true; salvar(); passo = 0; mostraAssistente(); if (u3) window.tracoProjetos.gerar(); else vaiAba('canvas'); }
   }
   document.addEventListener('traco-projeto', () => { passo = 0; mostraAssistente(); });
 
   // ---------- 5) relatório do projeto ----------
   function relatorio(sec) {
     const tem = (k) => !sec || sec.includes(k);
-    const p = P(), S = (tem('pecas') && p.spec) || {}, m = window.tracoProjetos.malhas?.() || [];
+    const p = P(), u3 = window.tracoProjetos.usa3d(p), S = (u3 && tem('pecas') && p.spec) || {}, m = window.tracoProjetos.malhas?.() || [];
     let img3d = ''; try { const cv = $('prjCanvas'); if (cv.width > 10 && S.pecas) img3d = cv.toDataURL('image/png'); } catch { /* */ }
-    const cp = tem('compras') ? compras(p) : [], tot = cp.reduce((s, c) => s + (c.sub || 0), 0), cr = window.tracoCrono?.resumo(p);
+    const cp = u3 && tem('compras') ? compras(p) : [], tot = cp.reduce((s, c) => s + (c.sub || 0), 0), cr = window.tracoCrono?.resumo(p);
     const blocos = window.tracoCanvas?.BLOCOS || [];
     const crono = tem('crono') ? window.tracoCrono?.html(p) || '' : '', pdm = tem('pdm') ? window.tracoPdm?.html(p) || '' : '', custos = tem('custos') ? window.tracoCustos?.html(p) || '' : '';
+    const cvs = window.tracoCanvas, cc = tem('canvas') ? cvs?.custos(p) : null, tc = tem('canvas') ? cvs?.tempo(p) : null, cu = tem('custos') ? window.tracoCustos?.resumo(p) : null;
+    const ent = tem('canvas') ? cvs?.notas(p, 'entregas') || [] : [];
+    const kpi = (t, v, o = '') => `<div><small>${t}</small><b>${v}</b>${o ? `<small>${esc(o)}</small>` : ''}</div>`;
+    const kpis = [
+      S.pecas?.length ? kpi('Peças 3D', S.pecas.length) : '',
+      cu ? kpi('Custos', brl(cu.BAC)) : kpi('Custos', cc?.ok ? brl(cc.total) : '—', [cc?.semQtd ? `${cc.semQtd} sem quantidade` : '', cc?.semValor ? `${cc.semValor} sem valor` : ''].filter(Boolean).join(' · ')),
+      tot ? kpi('Compras', brl(tot)) : '',
+      tc?.texto || !cr ? kpi('Tempo', tc?.texto || '—', tc?.obs) : '',
+      cr ? kpi('Prazo', `${cr.ini} → ${cr.fim}`) : '',
+      cr ? kpi('Concluído', cr.pct + '%') : ent.length ? kpi('Entregas feitas', `${ent.filter((n) => n.ok).length} de ${ent.length}`) : '',
+    ].join('');
+    const valorNota = (k, n) => { if (k !== 'custos') return ''; const c = cvs.custoNota(n); return c.total != null ? `<em>${c.q !== 1 ? `${String(c.q).replace('.', ',')} × ${brl(c.v)} = ` : ''}${brl(c.total)}</em>` : c.falta === 'qtd' ? '<em>falta a quantidade</em>' : ''; };
     const lista = (arr) => (arr || []).length ? `<ul>${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
     const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(p.nome)} — relatório do projeto</title>
 <style>body{font:14px/1.45 -apple-system,Segoe UI,Arial,sans-serif;color:#111;margin:24px;max-width:1100px}h1{font-size:26px;margin:0}h2{font-size:18px;margin:26px 0 8px;border-bottom:2px solid #d76845;padding-bottom:4px}
-.sub{color:#666}.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}.kpis div{border:1px solid #ddd;border-radius:10px;padding:8px 10px}.kpis b{display:block;font-size:16px}.kpis small{color:#666}
+.sub{color:#666}.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:14px 0}.kpis div{border:1px solid #ddd;border-radius:10px;padding:8px 10px}.kpis b{display:block;font-size:16px}.kpis small{color:#666}.bl em{display:block;font-style:normal;font-weight:700}.bl .tb{margin:6px 0 0;border-top:1px solid #ccc;padding-top:4px;font-weight:800}
 table{border-collapse:collapse;width:100%;font-size:12.5px}td,th{border:1px solid #ddd;padding:5px 6px;text-align:left;vertical-align:top}th{background:#f4f5f1}
 .canvas{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.bl{border:1.5px solid #ccc;border-radius:8px;padding:6px;font-size:12px}.bl b{display:block;font-size:12.5px;margin-bottom:4px}.bl i{display:block;background:#ffe57a;margin:3px 0;padding:3px 5px;font-style:normal;border-radius:3px}
 .est{color:#a33b1e;font-weight:700}.img3d{max-width:100%;border:1px solid #ddd;border-radius:10px}.rel-crono input{border:0;background:none;font:inherit;width:auto}.rel-crono table{font-size:11.5px}.rel-gantt,.rel-pdm{overflow:auto;border:1px solid #ddd;border-radius:8px;margin-top:8px}
 .rel-crono button,.rel-pdmres button{display:none}.cus-rel>div:first-child{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.cus-kpi{border:1px solid #ddd;border-radius:8px;padding:6px 8px}.cus-kpi small,.cus-kpi em{display:block;font-size:11px;color:#666;font-style:normal}.cus-kpi b{font-size:14px}.cus-leg span{margin-left:10px;font-size:12px}.cus-leg i{display:inline-block;width:12px;height:4px;margin-right:4px;vertical-align:middle}.bar{position:sticky;top:0;background:#fff;padding:8px 0;margin-bottom:8px}.bar button{font:700 14px Arial;padding:9px 14px;border-radius:9px;border:1px solid #ccc;background:#111;color:#fff}
-@media print{.bar{display:none}body{margin:10mm}h2{break-after:avoid}.kpis{grid-template-columns:repeat(4,1fr)}}</style></head><body>
+@media print{.bar{display:none}body{margin:10mm}h2{break-after:avoid}.bl{break-inside:avoid}}</style></head><body>
 <div class="bar"><button onclick="print()">🖨️ Imprimir / salvar PDF</button></div>
 <h1>${esc(p.nome)}</h1><p class="sub">Relatório do projeto · ${new Date().toLocaleDateString('pt-BR')} · Traço</p>
-<div class="kpis"><div><small>Peças 3D</small><b>${(S.pecas || []).length || '—'}</b></div><div><small>Compras</small><b>${tot ? brl(tot) : '—'}</b></div><div><small>Prazo</small><b>${cr ? `${cr.ini} → ${cr.fim}` : '—'}</b></div><div><small>Concluído</small><b>${cr ? cr.pct + '%' : '—'}</b></div></div>
-<h2>Ideia</h2><p>${esc(p.ideia || '—').replace(/\n/g, '<br>')}</p>${p.pedido ? `<p><b>O que imprimir:</b> ${esc(p.pedido)}</p>` : ''}${S.resumo ? `<p>${esc(S.resumo)}</p>` : ''}
-${tem('canvas') && blocos.some(([k]) => window.tracoCanvas.notas(p, k).length) ? `<h2>Project Model Canvas</h2><div class="canvas">${blocos.map(([k, t, ic]) => `<div class="bl"><b>${ic} ${esc(t)}</b>${window.tracoCanvas.notas(p, k).map((n) => `<i>${esc(n.t)}</i>`).join('')}</div>`).join('')}</div>` : ''}
+<div class="kpis">${kpis}</div>
+<h2>Ideia</h2><p>${esc(p.ideia || '—').replace(/\n/g, '<br>')}</p>${u3 && p.pedido ? `<p><b>O que imprimir:</b> ${esc(p.pedido)}</p>` : ''}${S.resumo ? `<p>${esc(S.resumo)}</p>` : ''}
+${tem('canvas') && blocos.some(([k]) => window.tracoCanvas.notas(p, k).length) ? `<h2>Project Model Canvas</h2><div class="canvas">${blocos.map(([k, t, ic]) => `<div class="bl"><b>${ic} ${esc(t)}</b>${window.tracoCanvas.notas(p, k).map((n) => `<i>${esc(n.t)}${valorNota(k, n)}</i>`).join('')}${cvs.totalBloco(p, k) ? `<p class="tb">${cvs.totalBloco(p, k)}</p>` : ''}</div>`).join('')}</div>` : ''}
 ${S.pecas ? `<h2>Peças 3D</h2>${img3d ? `<img class="img3d" src="${img3d}" alt="3D">` : ''}<table><tr><th>Peça</th><th>Tamanho (mm)</th><th>Volume</th><th>Como imprimir</th></tr>${S.pecas.map((pc, i) => { const x = m.find((q) => q.i === i); return `<tr><td>${esc(pc.nome)}</td><td>${x?.bb ? `${Math.round(x.bb[3] - x.bb[0])} × ${Math.round(x.bb[4] - x.bb[1])} × ${Math.round(x.bb[5] - x.bb[2])}` : '—'}</td><td>${x?.vol ? `${(x.vol / 1000).toFixed(1).replace('.', ',')} cm³ · ≈ ${Math.round(x.vol / 1000 * 1.24)} g` : '—'}</td><td>${esc(pc.impressao || '')}</td></tr>`; }).join('')}</table>
 <h2>Medidas do projeto</h2><table><tr><th>Medida</th><th>Valor</th><th>Origem</th></tr>${(S.parametros || []).map((x) => `<tr><td>${esc(x.nome || x.id)}</td><td>${esc(p.valores?.[x.id] ?? x.valor)} ${esc(x.unidade || 'mm')}</td><td class="${x.origem === 'estimado' ? 'est' : ''}">${x.origem === 'estimado' ? 'estimado — conferir' : esc(x.origem || '')}</td></tr>`).join('')}</table>` : ''}
 ${cp.length ? `<h2>Lista de compras</h2><table><tr><th>Qtd</th><th>Item</th><th>Loja</th><th>Subtotal</th></tr>${cp.map((c) => `<tr><td>${c.qtd}</td><td>${esc(c.nome)}</td><td>${c.link ? `<a href="${esc(c.link)}">${esc(c.loja)}</a>` : esc(c.loja || '—')}</td><td>${c.sub != null ? brl(c.sub) : 'sem preço'}</td></tr>`).join('')}<tr><th colspan="3">Total (sem frete)</th><th>${brl(tot)}</th></tr></table>` : ''}

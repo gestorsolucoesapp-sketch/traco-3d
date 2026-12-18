@@ -761,3 +761,10 @@ body.trilho.aba-livre .app-shell,body.trilho.modo-pc.aba-livre .app-shell{paddin
 .mdl-peca{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid #f0f1ec}
 .mdl-peca span{display:flex;flex-direction:column;font-size:12px}.mdl-peca small{color:#333}.mdl-tot{border-top:2px solid #e1e2da}
 @media(max-width:900px){.mdl-corpo{grid-template-columns:1fr}.mdl-vistas{grid-template-rows:56vh 36vh;border-right:0}.mdl-lado{max-height:none}}
+.prj-kpis{grid-template-columns:repeat(auto-fit,minmax(165px,1fr))}.prj-kpi em{overflow-wrap:anywhere}
+#projetosMode.sem-3d .so3d,#projetosMode.sem-3d .prj-res{display:none!important}
+.prj-ideia label.prj-usa3d,.prj-usa3d{display:flex!important;flex-direction:row;align-items:center;gap:9px;font:700 14px DM Sans,Arial,sans-serif;color:#111;margin:10px 0;cursor:pointer}.prj-usa3d input{width:20px!important;height:20px;margin:0;flex:none;accent-color:#d76845}
+.pmc-custo{display:flex;flex-wrap:wrap;gap:5px;align-items:flex-end;margin:4px 0 3px}.pmc-custo label{font:700 10.5px DM Sans,Arial,sans-serif;color:#1b1b1b;flex:1 1 44px;min-width:0}.pmc-custo label+label{flex:2 1 72px}
+.pmc-custo input{display:block;width:100%;box-sizing:border-box;border:1px solid #0005;border-radius:6px;background:#fffc;color:#111;padding:5px 6px;font:700 13px DM Sans,Arial,sans-serif}.pmc-custo input.falta{border:2px solid #c0341d}
+.pmc-custo b{flex:1 1 100%;font:800 12px DM Sans,Arial,sans-serif;color:#1b1b1b}
+.pmc-total{margin:8px 0 0;padding-top:6px;border-top:1px solid #d9dcd4;font:800 14px Manrope,Arial,sans-serif;color:#111}.pmc-total:empty{display:none}
