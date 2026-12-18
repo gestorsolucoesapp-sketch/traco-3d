@@ -33,21 +33,21 @@
     if (semPreco) falta.push([`Pesquisar preço de ${semPreco} componente${semPreco > 1 ? 's' : ''}`, 'pecas']);
     if (blocos.length && cheios < blocos.length) falta.push([`Canvas: ${blocos.length - cheios} bloco${blocos.length - cheios > 1 ? 's' : ''} vazio${blocos.length - cheios > 1 ? 's' : ''}`, 'canvas']);
     const cc = window.tracoCanvas?.custos(p), tc = window.tracoCanvas?.tempo(p), cu = window.tracoCustos?.resumo(p);
-    if (cc?.semQtd) falta.push([`Quantidade em ${cc.semQtd} custo${cc.semQtd > 1 ? 's' : ''}`, 'canvas']);
-    if (cc?.semValor) falta.push([`Valor em ${cc.semValor} custo${cc.semValor > 1 ? 's' : ''}`, 'canvas']);
+    if (cc?.semQtd) falta.push([`Quantidade em ${cc.semQtd} custo${cc.semQtd > 1 ? 's' : ''}`, 'canvas:custos']);
+    if (cc?.semValor) falta.push([`Valor em ${cc.semValor} custo${cc.semValor > 1 ? 's' : ''}`, 'canvas:custos']);
     if (!cr) falta.push(['Montar o cronograma', 'crono']); else if (cr.atrasadas) falta.push([`${cr.atrasadas} tarefa${cr.atrasadas > 1 ? 's' : ''} atrasada${cr.atrasadas > 1 ? 's' : ''}`, 'crono']);
     const card = (ic, tit, val, sub, aba) => `<button type="button" class="prj-kpi" data-ir="${aba}"><span>${ic}</span><div><small>${tit}</small><b>${val}</b>${sub ? `<em>${sub}</em>` : ''}</div></button>`;
     resumo.innerHTML = `<div class="prj-kpis">
         ${!u3 ? '' : card('🧩', 'Peças 3D', S ? `${(S.pecas || []).length} peça${(S.pecas || []).length > 1 ? 's' : ''}` : '—', g ? `≈ ${Math.round(g)} g de filamento (maciço)` : '', 'pecas')}
         ${cu ? card('💰', 'Custos', brl(cu.BAC), `gasto ${brl(cu.AC)}${Number.isFinite(cu.CPI) ? ` · IDC ${cu.CPI.toFixed(2).replace('.', ',')}` : ''}${cc?.ok ? ` · canvas ${brl(cc.total)}` : ''}`, 'custos')
-          : card('💰', 'Custos', cc?.ok ? brl(cc.total) : '—', cc?.n ? [`${cc.ok} de ${cc.n} somado${cc.n > 1 ? 's' : ''}`, cc.semQtd ? `${cc.semQtd} sem quantidade` : '', cc.semValor ? `${cc.semValor} sem valor` : ''].filter(Boolean).join(' · ') : 'ponha o valor no Canvas', 'canvas')}
+          : card('💰', 'Custos', cc?.ok ? brl(cc.total) : '—', cc?.n || cc?.fora ? [`${cc.ok} de ${cc.n} somado${cc.n > 1 ? 's' : ''}`, cc.semQtd ? `${cc.semQtd} sem quantidade` : '', cc.semValor ? `${cc.semValor} sem valor` : '', cc.fora ? `${cc.fora} desligado${cc.fora > 1 ? 's' : ''}` : ''].filter(Boolean).join(' · ') : 'ponha o valor no Canvas', 'canvas:custos')}
         ${cp.length ? card('🛒', 'Compras', tot ? brl(tot) : '—', `${cp.length} ite${cp.length > 1 ? 'ns' : 'm'}${semPreco ? ` · ${semPreco} sem preço` : ''}`, 'pecas') : ''}
-        ${tc?.texto || !cr ? card('⏱️', 'Tempo', tc?.texto || '—', tc?.obs || '', 'canvas') : ''}
+        ${tc?.texto || !cr ? card('⏱️', 'Tempo', tc?.texto || '—', tc?.obs || '', 'canvas:linha_do_tempo') : ''}
         ${cr ? card('📅', 'Prazo', `${cr.ini} → ${cr.fim}`, `${cr.dias} dias · ${cr.pct}% concluído`, 'crono') : ''}
         ${card('🗂️', 'Canvas', blocos.length ? `${cheios}/${blocos.length} blocos` : '—', '', 'canvas')}
         <button type="button" class="prj-kpi prj-rel" data-rel><span>📄</span><div><small>Relatório</small><b>Projeto inteiro</b><em>PDF / imprimir</em></div></button></div>
       ${falta.length ? `<div class="prj-falta"><b>Falta:</b> ${falta.map(([t, a]) => `<button type="button" data-ir="${a}">${esc(t)}</button>`).join('')}</div>` : `<div class="prj-falta ok">✓ Nada pendente no projeto.</div>`}`;
-    resumo.querySelectorAll('[data-ir]').forEach((b) => (b.onclick = () => vaiAba(b.dataset.ir)));
+    resumo.querySelectorAll('[data-ir]').forEach((b) => (b.onclick = () => { const [a, k] = b.dataset.ir.split(':'); if (k) window.tracoCanvas?.irPara(k); else vaiAba(a); }));
     resumo.querySelector('[data-rel]').onclick = () => (window.tracoExportar ? window.tracoExportar.escolher('📄 Relatório do projeto', relatorio) : relatorio());
     desenhaCompras(p, cp, tot, semPreco);
     cartaoQuadro(p);
@@ -153,7 +153,7 @@
       cr ? kpi('Prazo', `${cr.ini} → ${cr.fim}`) : '',
       cr ? kpi('Concluído', cr.pct + '%') : ent.length ? kpi('Entregas feitas', `${ent.filter((n) => n.ok).length} de ${ent.length}`) : '',
     ].join('');
-    const valorNota = (k, n) => { if (k !== 'custos') return ''; const c = cvs.custoNota(n); return c.total != null ? `<em>${c.q !== 1 ? `${String(c.q).replace('.', ',')} × ${brl(c.v)} = ` : ''}${brl(c.total)}</em>` : c.falta === 'qtd' ? '<em>falta a quantidade</em>' : ''; };
+    const valorNota = (k, n) => { if (k !== 'custos') return ''; const c = cvs.custoNota(n); return c.total != null ? `<em>${c.fora ? 'Opção, não somada: ' : ''}${c.q !== 1 ? `${String(c.q).replace('.', ',')} × ${brl(c.v)} = ` : ''}${brl(c.total)}</em>` : c.falta === 'qtd' ? '<em>falta a quantidade</em>' : ''; };
     const lista = (arr) => (arr || []).length ? `<ul>${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
     const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(p.nome)} — relatório do projeto</title>
 <style>body{font:14px/1.45 -apple-system,Segoe UI,Arial,sans-serif;color:#111;margin:24px;max-width:1100px}h1{font-size:26px;margin:0}h2{font-size:18px;margin:26px 0 8px;border-bottom:2px solid #d76845;padding-bottom:4px}

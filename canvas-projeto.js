@@ -32,11 +32,11 @@
     if (vez) { q = +vez[1]; v = numBR(vez[2]); } else if (uni) { v = numBR(uni[1]); un = uni[2].toLowerCase(); } else if (rs) v = numBR(rs[1]) * (rs[2] ? 1000 : 1);
     if (n.v != null) v = n.v; if (n.qtd != null) q = n.qtd;
     if (q == null && !un) q = 1;
-    return { v, q, un, total: v != null && q != null ? v * q : null, falta: v == null ? 'valor' : q == null ? 'qtd' : '' };
+    return { v, q, un, fora: Boolean(n.fora), total: v != null && q != null ? v * q : null, falta: v == null ? 'valor' : q == null ? 'qtd' : '' };
   }
   function custosCanvas(p) {
-    const l = (p?.canvas?.custos || []).filter((n) => n.t?.trim() || n.v != null).map(custoNota), ok = l.filter((x) => x.total != null);
-    return { total: ok.reduce((s, x) => s + x.total, 0), n: l.length, ok: ok.length, semQtd: l.filter((x) => x.falta === 'qtd').length, semValor: l.filter((x) => x.falta === 'valor').length };
+    const l = (p?.canvas?.custos || []).filter((n) => n.t?.trim() || n.v != null).map(custoNota), fora = l.filter((x) => x.fora).length, dentro = l.filter((x) => !x.fora), ok = dentro.filter((x) => x.total != null);
+    return { total: ok.reduce((s, x) => s + x.total, 0), n: dentro.length, fora, ok: ok.length, semQtd: dentro.filter((x) => x.falta === 'qtd').length, semValor: dentro.filter((x) => x.falta === 'valor').length };
   }
   const UNI = { semana: ['semana', 'semanas'], mes: ['mês', 'meses'], dia: ['dia', 'dias'], hora: ['hora', 'horas'] };
   // soma os tempos da Linha do tempo: "Semana 1", "Semanas 4-9" (cada semana conta uma vez) e durações como "3 dias"
@@ -68,7 +68,7 @@
   const totalBloco = (p, k) => { if (k === 'custos') { const c = custosCanvas(p); return c.ok ? `Total ${brl(c.total)}` : ''; } if (k === 'linha_do_tempo') { const t = tempoCanvas(p).texto; return t ? `Soma ${t}` : ''; } return ''; };
   const campo = (x) => (x == null ? '' : String(x).replace('.', ','));
   const dinheiro = (x) => (x == null ? '' : x.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 }));
-  const linhaCusto = (n) => { const c = custoNota(n); return `<div class="pmc-custo" data-cid="${n.id}"><label>Qtd<input inputmode="decimal" data-cq value="${campo(c.q)}" class="${c.falta === 'qtd' ? 'falta' : ''}"></label><label>Valor R$<input inputmode="decimal" data-cv value="${dinheiro(c.v)}"></label><b>${c.total != null ? '= ' + brl(c.total) : c.falta === 'qtd' ? 'falta a quantidade' : ''}</b></div>`; };
+  const linhaCusto = (n) => { const c = custoNota(n); return `<div class="pmc-custo${c.fora ? ' fora' : ''}" data-cid="${n.id}"><label class="pmc-liga"><input type="checkbox" role="switch" data-cl ${c.fora ? '' : 'checked'}><span>${c.fora ? 'Desligado: não soma' : 'Ligado: soma no total'}</span></label><label>Qtd<input inputmode="decimal" data-cq value="${campo(c.q)}" class="${c.falta === 'qtd' ? 'falta' : ''}"></label><label>Valor R$<input inputmode="decimal" data-cv value="${dinheiro(c.v)}"></label><b>${c.total != null ? '= ' + brl(c.total) : c.falta === 'qtd' ? 'falta a quantidade' : ''}</b></div>`; };
 
   const COR = { usuario: '#ffe57a', ia: '#bfe0ff' };
 
@@ -125,6 +125,10 @@
   $('pmcGrade').addEventListener('input', (e) => {
     const cx = e.target.closest('.pmc-custo'); if (!cx) return;
     const n = notas(P(), 'custos').find((x) => x.id === cx.dataset.cid); if (!n) return;
+    if ('cl' in e.target.dataset) { // liga/desliga este custo no total
+      if (e.target.checked) delete n.fora; else n.fora = true;
+      cx.classList.toggle('fora', Boolean(n.fora)); cx.querySelector('.pmc-liga span').textContent = n.fora ? 'Desligado: não soma' : 'Ligado: soma no total'; somas(); salvar(); return;
+    }
     const k = 'cq' in e.target.dataset ? 'qtd' : 'v', x = numBR(e.target.value); if (x == null) delete n[k]; else n[k] = x;
     atualizaCusto(cx, n, e.target); somas(); salvar();
   });
@@ -236,5 +240,10 @@
 
   // trocou de projeto → redesenha se o canvas estiver aberto
   document.addEventListener('traco-projeto', () => { if (!area.hidden) monta(); });
-  window.tracoCanvas = { BLOCOS, custoNota, custos: custosCanvas, tempo: tempoCanvas, totalBloco, notas: (p, k) => (p.canvas?.[k] || []).filter((n) => n.t?.trim()) };
+  // leva até um bloco do canvas (ex.: Custos) e pisca
+  function irPara(k) {
+    painel.querySelector('.prj-abas [data-a=canvas]')?.click();
+    setTimeout(() => { const b = $('pmcGrade').querySelector(`[data-k="${k}"].pmc-bloco`); if (!b) return; const rl = area.querySelector('.pmc-rola'), r = b.getBoundingClientRect(), q = rl.getBoundingClientRect(); rl.scrollLeft += r.left - q.left - (q.width - r.width) / 2; scrollBy(0, r.top - 120); b.classList.add('pisca'); setTimeout(() => b.classList.remove('pisca'), 2200); }, 120);
+  }
+  window.tracoCanvas = { irPara, BLOCOS, custoNota, custos: custosCanvas, tempo: tempoCanvas, totalBloco, notas: (p, k) => (p.canvas?.[k] || []).filter((n) => n.t?.trim()) };
 })();
