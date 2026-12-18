@@ -338,6 +338,7 @@
     usa3d: (p = P) => usa3d(p),
     define3d: (s) => define3d(s),
     recarregar: () => carregar(),
+    tem: (id) => lista.some((x) => x.id === id),
     malhas: () => malhas,
     gerar: () => pedirIA(null),
     mostra: () => mostraProjeto(),
@@ -348,7 +349,8 @@
       const i = lista.findIndex((x) => x.id === d.id); let r = 'novo';
       if (i >= 0) { if (confirm(`Atualizar o projeto "${lista[i].nome}" com o que foi editado no HTML?\n\nOK = substituir · Cancelar = importar como cópia`)) { d = { ...lista[i], ...d }; lista[i] = d; r = 'atualizado'; } else { d.id = novoId(); d.nome += ' (cópia)'; lista.unshift(d); } }
       else lista.unshift(d);
-      P = d; salvar(); mostraProjeto(); return r;
+      P = d; P.quando = Date.now(); if (db) try { db.transaction('p', 'readwrite').objectStore('p').put(P); } catch { /* */ } // grava já: a sincronização pode recarregar a lista
+      salvar(); mostraProjeto(); return r;
     },
     // abre o projeto do quadro e, se ainda não tem 3D, já começa a gerar (ideia = tema pedido ou notas do quadro)
     doQuadro(q, opc = {}) {

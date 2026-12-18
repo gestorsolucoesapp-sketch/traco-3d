@@ -200,5 +200,23 @@ ol li,ul li{margin:4px 0}.cus-kpi{border:1px solid #ddd;border-radius:8px;paddin
     const be = document.createElement('button'); be.type = 'button'; be.textContent = '📤 HTML'; be.title = 'Exportar o projeto inteiro em HTML editável'; be.onclick = () => escolher('📤 Exportar HTML editável', exportar);
     novo.parentElement.appendChild(be); novo.parentElement.appendChild(bi);
   }
+  // ---------- projeto que chega por link (#projeto=…): só textos da ideia e do canvas, sempre com confirmação ----------
+  async function doLink() {
+    const m = /^#projeto=([\w-]+)$/.exec(location.hash); if (!m) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    try {
+      const b = Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+      const j = JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text());
+      const txt = (t, n) => String(t ?? '').slice(0, n), id = /^[a-z0-9]{4,16}$/.test(j.id) ? j.id : Math.random().toString(36).slice(2, 10);
+      const d = { id, nome: txt(j.nome, 100) || 'Projeto do link', ideia: txt(j.ideia, 4000), quadro: '', pedido: '', medidas: '', spec: null, valores: {}, usa3d: false, semAssistente: true, canvas: {} };
+      for (const [k] of window.tracoCanvas?.BLOCOS || []) if (Array.isArray(j.canvas?.[k])) d.canvas[k] = j.canvas[k].slice(0, 60).map((t) => ({ id: Math.random().toString(36).slice(2, 9), t: txt(t, 400), ia: false }));
+      for (let i = 0; i < 50 && !window.tracoProjetos.atual(); i++) await new Promise((r) => setTimeout(r, 100));
+      $('projetosTab')?.click();
+      if (window.tracoProjetos.tem(id)) { aviso('✓ Este projeto já está na sua lista.'); return; }
+      if (!confirm(`Adicionar o projeto "${d.nome}" ao seu Traço?`)) return;
+      window.tracoProjetos.importar(d); painel.querySelector('.prj-abas [data-a=canvas]')?.click();
+    } catch { aviso('⚠️ Não consegui ler o projeto deste link.'); }
+  }
+  addEventListener('hashchange', doLink); setTimeout(doLink, 900);
   window.tracoExportar = { exportar, escolher, importar: () => arq.click() };
 })();
